@@ -65,3 +65,35 @@ export async function ubahProfil(form: FormData) {
   revalidatePath("/", "layout");
   sukses("/akun", "Profil disimpan.");
 }
+
+/** Menyimpan minat baca (kategori & buku favorit) untuk rekomendasi. */
+export async function simpanMinat(form: FormData) {
+  const profil = await getProfil();
+  if (!profil) gagal("/masuk", "Silakan masuk.");
+  if (profil.role !== "anggota") gagal("/", "Minat baca hanya untuk akun anggota.");
+
+  const angka = (k: string) =>
+    [...new Set(form.getAll(k).map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))];
+  const kategori = angka("kategori").slice(0, 30);
+  const buku = angka("buku").slice(0, 30);
+
+  const supabase = await createClient();
+  const hapus = await Promise.all([
+    supabase.from("minat_kategori").delete().eq("anggota_id", profil.id),
+    supabase.from("minat_buku").delete().eq("anggota_id", profil.id),
+  ]);
+  const errHapus = hapus.find((h) => h.error)?.error;
+  if (errHapus) gagal("/akun/minat", pesanError(errHapus));
+
+  if (kategori.length) {
+    const { error } = await supabase.from("minat_kategori").insert(kategori.map((k) => ({ anggota_id: profil.id, kategori_id: k })));
+    if (error) gagal("/akun/minat", pesanError(error));
+  }
+  if (buku.length) {
+    const { error } = await supabase.from("minat_buku").insert(buku.map((b) => ({ anggota_id: profil.id, buku_id: b })));
+    if (error) gagal("/akun/minat", pesanError(error));
+  }
+
+  revalidatePath("/", "layout");
+  sukses("/akun", "Minat baca disimpan. Rekomendasi buku sudah disesuaikan untuk Anda.");
+}

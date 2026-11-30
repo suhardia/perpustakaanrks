@@ -86,7 +86,7 @@ export async function daftar(form: FormData) {
     password,
     options: {
       data: { nama, no_hp: noHp },
-      emailRedirectTo: `${origin}/auth/callback?lanjut=/akun`,
+      emailRedirectTo: `${origin}/auth/callback?lanjut=/akun/minat`,
     },
   });
   if (error) {
@@ -96,7 +96,7 @@ export async function daftar(form: FormData) {
   // Jika konfirmasi email dimatikan di Supabase, user langsung masuk
   if (data.session) {
     revalidatePath("/", "layout");
-    sukses("/akun", `Selamat datang, ${nama}! Akun anggota Anda sudah aktif.`);
+    sukses("/akun/minat", `Selamat datang, ${nama}! Pilih minat baca Anda agar kami bisa merekomendasikan buku.`);
   }
   sukses("/masuk", "Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.");
 }

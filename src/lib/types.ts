@@ -100,3 +100,32 @@ export interface Pengaturan {
   batas_ambil_hari: number;
   zona_waktu: string;
 }
+
+/** Hasil fungsi rekomendasi_buku() */
+export interface Rekomendasi {
+  id: number;
+  judul: string;
+  pengarang: string | null;
+  cover_url: string | null;
+  sinopsis: string | null;
+  kategori_id: number | null;
+  kategori_nama: string | null;
+  jumlah: number;
+  dipinjam: number;
+  dipesan: number;
+  antrian: number;
+  tersedia: number;
+  kembali_terdekat: string | null;
+  skor: number;
+  alasan: string;
+}
+
+/** Buku ringkas untuk dipilih di halaman minat baca */
+export interface BukuPilihan {
+  id: number;
+  judul: string;
+  pengarang: string | null;
+  cover_url: string | null;
+  kategori_id: number | null;
+  kategori_nama: string | null;
+}

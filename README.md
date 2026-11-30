@@ -18,6 +18,9 @@ disimpan di **GitHub** dan di-deploy ke **Vercel**.
 - **Ajukan pinjam**: jika buku tersedia, eksemplar langsung disisihkan untuk diambil di meja pustakawan.
 - **Masuk antrian**: jika buku sedang dipinjam semua. Saat buku dikembalikan, antrian terdepan otomatis
   menjadi **“siap diambil”**. Jika tidak diambil dalam batas waktu (bawaan 2 hari), giliran pindah ke antrian berikutnya.
+- **Rekomendasi buku pribadi** di halaman Akun Saya, berdasarkan minat yang dipilih saat mendaftar (kategori & buku
+  favorit), riwayat peminjaman, dan buku yang dipinjam anggota lain dengan selera serupa. Setiap rekomendasi
+  disertai alasannya.
 - Halaman **Akun Saya**: kartu anggota digital, buku siap diambil, pinjaman aktif + denda berjalan, posisi antrian,
   perpanjangan, dan riwayat.
 
@@ -55,6 +58,7 @@ GitHub ── push ──► Vercel otomatis build & deploy ulang
 |---|---|
 | `supabase/schema.sql` | Seluruh skema database: tabel, view, fungsi, RLS, dan bucket storage |
 | `supabase/seed.sql` | Contoh kategori & 8 buku |
+| `supabase/migrasi-03-rekomendasi.sql` | Tabel minat baca & fungsi rekomendasi (untuk database lama) |
 | `supabase/migrasi-02-impor-buku.sql` | Kolom tambahan untuk fitur Impor Katalog (untuk database lama) |
 | `src/lib/goodreads.ts` | Pembaca file ekspor Goodreads & validasi ISBN |
 | `src/lib/bukuIndonesia.ts` | Klien API Buku Indonesia & pemetaan ke tabel buku |
@@ -175,6 +179,30 @@ Katalog** juga hanya menyimpan link cover (dari Open Library).
 
 Cover lama yang pernah di-upload ke Supabase Storage tetap tampil. Untuk mengosongkan Storage, ganti cover buku
 tersebut dengan link Google Drive, lalu hapus file di Supabase → **Storage → cover**.
+
+## Rekomendasi buku untuk anggota
+
+**Cara kerja (model hibrida, dihitung di database lewat fungsi `rekomendasi_buku`):**
+
+| Sinyal | Sumber | Bobot |
+|---|---|---|
+| Minat kategori | Kategori yang dipilih anggota | 4 per kategori |
+| Buku favorit | Buku yang dipilih saat mendaftar | 3 (kategori & pengarangnya ikut terangkat) |
+| Riwayat | Buku yang pernah dipinjam/diantre | 2 (kategori & pengarangnya ikut terangkat) |
+| Pengarang sama | Dari buku favorit & riwayat | ×1,5 |
+| Kolaboratif | Buku yang dipinjam anggota lain yang pernah meminjam buku yang sama | ×1,2 |
+| Popularitas | Peminjaman 180 hari terakhir | 0,3 per pinjaman (maks 10) |
+| Tersedia | Ada eksemplar bebas | +0,5 |
+
+Buku yang sudah pernah dipinjam/diantre/dipilih tidak direkomendasikan lagi. Anggota baru tanpa data mendapat buku
+populer. Setiap rekomendasi menampilkan alasannya, mis. *“Dari pengarang yang Anda sukai: Andrea Hirata · juga
+dipinjam 2 pembaca dengan selera serupa”*.
+
+**Alur anggota:** setelah mendaftar, anggota diarahkan ke **Minat Baca** (`/akun/minat`) untuk memilih kategori dan
+sampai 20 buku favorit. Rekomendasi tampil di **Akun Saya** dan otomatis menyesuaikan setiap kali anggota meminjam.
+Minat bisa diubah kapan saja.
+
+Jika database dibuat sebelum fitur ini, jalankan sekali `supabase/migrasi-03-rekomendasi.sql`.
 
 ## Mengimpor koleksi dari Goodreads
 

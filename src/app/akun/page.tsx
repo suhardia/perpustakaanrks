@@ -3,11 +3,12 @@ import { redirect } from "next/navigation";
 import Flash from "@/components/Flash";
 import Sampul from "@/components/Sampul";
 import Tombol from "@/components/Tombol";
+import BagianRekomendasi from "@/components/Rekomendasi";
 import { batalkanAntrian, perpanjang, ubahProfil } from "@/app/actions/anggota";
 import { createClient } from "@/lib/supabase/server";
 import { getPengaturan, wajibMasuk } from "@/lib/auth";
 import { rupiah, tanggal } from "@/lib/format";
-import type { AntrianDetail, PeminjamanDetail } from "@/lib/types";
+import type { AntrianDetail, PeminjamanDetail, Rekomendasi } from "@/lib/types";
 
 export const metadata = { title: "Akun Saya" };
 
@@ -24,10 +25,14 @@ export default async function AkunSaya(props: PageProps<"/akun">) {
 
   const supabase = await createClient();
   const pengaturan = await getPengaturan();
-  const [{ data: antrianData }, { data: pinjamData }] = await Promise.all([
+  const [{ data: antrianData }, { data: pinjamData }, { data: rekData }, { count: nMinatKat }, { count: nMinatBuku }] = await Promise.all([
     supabase.from("antrian_detail").select("*").eq("anggota_id", profil.id).order("created_at", { ascending: false }).limit(30),
     supabase.from("peminjaman_detail").select("*").eq("anggota_id", profil.id).order("tgl_pinjam", { ascending: false }).limit(50),
+    supabase.rpc("rekomendasi_buku", { p_batas: 6 }),
+    supabase.from("minat_kategori").select("kategori_id", { count: "exact", head: true }).eq("anggota_id", profil.id),
+    supabase.from("minat_buku").select("buku_id", { count: "exact", head: true }).eq("anggota_id", profil.id),
   ]);
+  const rekomendasi = (rekData ?? []) as Rekomendasi[];
   const antrian = (antrianData ?? []) as AntrianDetail[];
   const pinjaman = (pinjamData ?? []) as PeminjamanDetail[];
 
@@ -52,6 +57,8 @@ export default async function AkunSaya(props: PageProps<"/akun">) {
             <p className="mt-1 text-lg">{profil.nama}</p>
             <p className="mt-3 text-xs text-white/70">Tunjukkan nomor ini kepada pustakawan saat mengambil buku.</p>
           </div>
+
+          <Link href="/akun/minat" className="btn-garis w-full">Atur minat baca</Link>
 
           <details className="kartu p-4">
             <summary className="cursor-pointer text-sm font-semibold">Ubah profil</summary>
@@ -101,6 +108,14 @@ export default async function AkunSaya(props: PageProps<"/akun">) {
               </ul>
             </section>
           )}
+
+          {/* ---------- Rekomendasi ---------- */}
+          <BagianRekomendasi
+            daftar={rekomendasi}
+            profil={profil}
+            punyaMinat={(nMinatKat ?? 0) + (nMinatBuku ?? 0) > 0}
+            punyaRiwayat={pinjaman.length + antrian.length > 0}
+          />
 
           {/* ---------- Sedang dipinjam ---------- */}
           <section>
