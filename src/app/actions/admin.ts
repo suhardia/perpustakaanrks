@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { alamatSitus } from "@/lib/situs";
 import { gagal, pathKembali, pesanError, sukses } from "@/lib/aksi";
 import { rupiah } from "@/lib/format";
 import { wajibAdmin } from "@/lib/auth";
@@ -427,11 +427,6 @@ export async function imporGoodreads(form: FormData) {
 
 // ===================== AKUN BARU & TAUTAN PASSWORD VIA EMAIL =====================
 
-async function asalSitus(): Promise<string> {
-  const h = await headers();
-  return h.get("origin") ?? `https://${h.get("host")}`;
-}
-
 /**
  * Pustakawan mendaftarkan anggota / pustakawan baru.
  * Supabase mengirim email undangan berisi data login (email, nama pengguna) dan tautan untuk membuat password.
@@ -471,7 +466,7 @@ export async function tambahAkun(form: FormData) {
 
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { nama, no_hp: noHp, username: username ?? "", peran },
-    redirectTo: `${await asalSitus()}/atur-password`,
+    redirectTo: `${await alamatSitus()}/atur-password`,
   });
   if (error || !data.user) {
     const m = (error?.message ?? "").toLowerCase();
@@ -507,7 +502,7 @@ export async function kirimTautanPassword(form: FormData) {
   if (!p?.email) gagal("/admin/anggota", "Akun tidak ditemukan.");
 
   const { error } = await createEmailClient().auth.resetPasswordForEmail(p.email, {
-    redirectTo: `${await asalSitus()}/atur-password`,
+    redirectTo: `${await alamatSitus()}/atur-password`,
   });
   if (error) {
     const m = error.message.toLowerCase();

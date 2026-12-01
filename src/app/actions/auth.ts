@@ -1,9 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { alamatSitus } from "@/lib/situs";
 import { gagal, sukses } from "@/lib/aksi";
 import { createEmailClient } from "@/lib/supabase/admin";
 import { hpValid, normalHp } from "@/lib/hp";
@@ -68,12 +68,6 @@ export async function masuk(form: FormData) {
   redirect(lanjut);
 }
 
-/** Alamat situs (untuk tautan di email) */
-async function asalSitus(): Promise<string> {
-  const h = await headers();
-  return h.get("origin") ?? `https://${h.get("host")}`;
-}
-
 export async function daftar(form: FormData) {
   const nama = String(form.get("nama") ?? "").trim();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -98,7 +92,7 @@ export async function daftar(form: FormData) {
     password,
     options: {
       data: { nama, no_hp: noHp },
-      emailRedirectTo: `${await asalSitus()}/auth/callback?lanjut=/akun/minat`,
+      emailRedirectTo: `${await alamatSitus()}/auth/callback?lanjut=/akun/minat`,
     },
   });
   if (error) {
@@ -146,7 +140,7 @@ export async function lupaPassword(form: FormData) {
   if (!email) sukses("/lupa-password", pesanUmum);
 
   const { error } = await createEmailClient().auth.resetPasswordForEmail(email, {
-    redirectTo: `${await asalSitus()}/atur-password`,
+    redirectTo: `${await alamatSitus()}/atur-password`,
   });
   if (error) {
     console.error("resetPasswordForEmail:", error);
