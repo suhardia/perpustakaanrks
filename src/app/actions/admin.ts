@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { gagal, pathKembali, pesanError, sukses } from "@/lib/aksi";
 import { rupiah } from "@/lib/format";
@@ -8,6 +9,8 @@ import { wajibAdmin } from "@/lib/auth";
 import { ambilBuku, ambilIndeks, keBaris } from "@/lib/bukuIndonesia";
 import { coverDariIsbn, rapikanJudul, validasiKiriman, type KirimanGoodreads } from "@/lib/goodreads";
 import { rapikanLinkCover } from "@/lib/cover";
+import { hpValid, normalHp } from "@/lib/hp";
+import { adminSiap, createAdminClient, createEmailClient } from "@/lib/supabase/admin";
 
 function teks(form: FormData, key: string): string | null {
   const v = String(form.get(key) ?? "").trim();
@@ -420,4 +423,100 @@ export async function imporGoodreads(form: FormData) {
   if (baris.length) info.push(`${cocokKategori} mendapat kategori otomatis dari ISBN.`);
   if (tidakValid) info.push(`${tidakValid} baris tidak valid diabaikan.`);
   sukses(kembali, info.join(" "));
+}
+
+// ===================== AKUN BARU & TAUTAN PASSWORD VIA EMAIL =====================
+
+async function asalSitus(): Promise<string> {
+  const h = await headers();
+  return h.get("origin") ?? `https://${h.get("host")}`;
+}
+
+/**
+ * Pustakawan mendaftarkan anggota / pustakawan baru.
+ * Supabase mengirim email undangan berisi data login (email, nama pengguna) dan tautan untuk membuat password.
+ * Password TIDAK dikirim lewat email: pemilik akun membuatnya sendiri.
+ */
+export async function tambahAkun(form: FormData) {
+  await wajibAdmin();
+  const balik = "/admin/anggota/baru";
+  if (!adminSiap) gagal(balik, "Fitur ini butuh SUPABASE_SECRET_KEY di environment variable Vercel. Lihat README.");
+
+  const nama = String(form.get("nama") ?? "").trim();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const hpMasukan = String(form.get("no_hp") ?? "").trim();
+  const alamat = String(form.get("alamat") ?? "").trim() || null;
+  const peran = form.get("role") === "admin" ? "admin" : "anggota";
+  const username = String(form.get("username") ?? "").trim() || null;
+
+  if (!nama || !email || !hpMasukan) gagal(balik, "Nama, email, dan No. HP wajib diisi.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) gagal(balik, "Format email tidak valid.");
+  if (!hpValid(hpMasukan)) gagal(balik, "Nomor HP tidak valid. Contoh: 0812-3456-7890.");
+  if (peran === "admin" && (!username || !/^[A-Za-z0-9_.]{3,30}$/.test(username))) {
+    gagal(balik, "Pustakawan wajib punya nama pengguna: 3–30 karakter huruf, angka, titik, atau garis bawah.");
+  }
+  const noHp = normalHp(hpMasukan)!;
+
+  const admin = createAdminClient();
+
+  // 1 email & 1 nomor HP per akun
+  const [{ data: emailAda }, { data: hpAda }, { data: userAda }] = await Promise.all([
+    admin.from("profiles").select("id").ilike("email", email).maybeSingle(),
+    admin.from("profiles").select("id").eq("no_hp", noHp).maybeSingle(),
+    username ? admin.from("profiles").select("id").ilike("username", username).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  if (emailAda) gagal(balik, "Email ini sudah terdaftar pada akun lain.");
+  if (hpAda) gagal(balik, "Nomor HP ini sudah terdaftar pada akun lain.");
+  if (userAda) gagal(balik, `Nama pengguna "${username}" sudah dipakai.`);
+
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    data: { nama, no_hp: noHp, username: username ?? "", peran },
+    redirectTo: `${await asalSitus()}/atur-password`,
+  });
+  if (error || !data.user) {
+    const m = (error?.message ?? "").toLowerCase();
+    gagal(
+      balik,
+      m.includes("already") ? "Email ini sudah terdaftar."
+      : m.includes("not authorized") || m.includes("smtp") || m.includes("sending")
+        ? "Email undangan tidak terkirim. Aktifkan Custom SMTP di Supabase (lihat README), lalu coba lagi."
+      : m.includes("rate limit") ? "Batas pengiriman email tercapai. Coba lagi nanti atau naikkan batasnya di Supabase."
+      : m.includes("database error") ? "Email atau nomor HP sudah terdaftar pada akun lain."
+      : `Gagal membuat akun: ${error?.message}`,
+    );
+  }
+
+  const { error: errProfil } = await admin
+    .from("profiles")
+    .update({ alamat, role: peran, username: peran === "admin" ? username : null })
+    .eq("id", data.user!.id);
+  if (errProfil) gagal(balik, `Akun dibuat, tetapi profil gagal dilengkapi: ${errProfil.message}`);
+
+  segarkan();
+  sukses(
+    "/admin/anggota",
+    `${peran === "admin" ? "Pustakawan" : "Anggota"} ${nama} didaftarkan. Email berisi data login dan tautan untuk membuat password sudah dikirim ke ${email}.`,
+  );
+}
+
+/** Kirim ulang tautan untuk membuat password (mis. anggota lupa password atau undangan kedaluwarsa). */
+export async function kirimTautanPassword(form: FormData) {
+  await wajibAdmin();
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("profiles").select("email, nama").eq("id", String(form.get("user_id"))).maybeSingle();
+  if (!p?.email) gagal("/admin/anggota", "Akun tidak ditemukan.");
+
+  const { error } = await createEmailClient().auth.resetPasswordForEmail(p.email, {
+    redirectTo: `${await asalSitus()}/atur-password`,
+  });
+  if (error) {
+    const m = error.message.toLowerCase();
+    gagal(
+      "/admin/anggota",
+      m.includes("rate limit") || error.status === 429
+        ? "Terlalu banyak permintaan email. Tunggu sebentar lalu coba lagi."
+        : `Email tidak terkirim: ${error.message}. Pastikan Custom SMTP sudah aktif.`,
+    );
+  }
+  sukses("/admin/anggota", `Tautan untuk membuat password dikirim ke ${p.email}.`);
 }

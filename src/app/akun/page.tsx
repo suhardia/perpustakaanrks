@@ -8,6 +8,7 @@ import { batalkanAntrian, perpanjang, ubahProfil } from "@/app/actions/anggota";
 import { createClient } from "@/lib/supabase/server";
 import { getPengaturan, wajibMasuk } from "@/lib/auth";
 import { rupiah, tanggal } from "@/lib/format";
+import { tampilHp } from "@/lib/hp";
 import type { AntrianDetail, PeminjamanDetail, Rekomendasi } from "@/lib/types";
 
 export const metadata = { title: "Akun Saya" };
@@ -69,13 +70,14 @@ export default async function AkunSaya(props: PageProps<"/akun">) {
               </div>
               <div>
                 <label className="label">No. HP</label>
-                <input name="no_hp" defaultValue={profil.no_hp ?? ""} className="input" />
+                <input name="no_hp" type="tel" required defaultValue={profil.no_hp ? tampilHp(profil.no_hp) : ""} className="input" />
               </div>
               <div>
                 <label className="label">Alamat</label>
                 <textarea name="alamat" defaultValue={profil.alamat ?? ""} rows={2} className="input" />
               </div>
               <p className="text-xs text-tinta-2">Email: {profil.email}</p>
+              {!profil.no_hp && <p className="text-xs text-bahaya">Nomor HP belum diisi. Mohon lengkapi.</p>}
               <Tombol className="btn-utama w-full">Simpan</Tombol>
             </form>
           </details>

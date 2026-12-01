@@ -33,7 +33,10 @@ export default async function HalamanMasuk(props: PageProps<"/masuk">) {
             <p className="mt-1 text-xs text-tinta-2">Anggota: gunakan email. Pustakawan: boleh memakai nama pengguna.</p>
           </div>
           <div>
-            <label className="label" htmlFor="password">Password</label>
+            <div className="flex items-baseline justify-between">
+              <label className="label" htmlFor="password">Password</label>
+              <Link href="/lupa-password" className="text-xs font-semibold text-utama hover:underline">Lupa password?</Link>
+            </div>
             <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
           </div>
           <Tombol className="btn-utama w-full py-2.5">Masuk</Tombol>

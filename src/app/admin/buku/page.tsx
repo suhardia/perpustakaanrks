@@ -12,11 +12,14 @@ export const metadata = { title: "Kelola Buku" };
 export default async function KelolaBuku(props: PageProps<"/admin/buku">) {
   const sp = await props.searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
+  const stok = sp.stok === "ada" || sp.stok === "nol" ? sp.stok : "";
   const supabase = await createClient();
 
   let query = supabase.from("buku_status").select("*").order("judul");
   const kata = bersihkanCari(q);
   if (kata) query = query.or(`judul.ilike.%${kata}%,pengarang.ilike.%${kata}%,isbn.ilike.%${kata}%`);
+  if (stok === "ada") query = query.or("jumlah.gt.0,dipinjam.gt.0");
+  if (stok === "nol") query = query.eq("jumlah", 0).eq("dipinjam", 0);
   const { data } = await query.limit(300);
   const buku = (data ?? []) as BukuStatus[];
 
@@ -28,8 +31,13 @@ export default async function KelolaBuku(props: PageProps<"/admin/buku">) {
       </div>
       <Flash pesan={sp.pesan} error={sp.error} />
 
-      <form className="flex max-w-lg gap-2">
-        <input name="q" defaultValue={q} placeholder="Cari judul, pengarang, ISBN…" className="input" />
+      <form className="flex max-w-2xl flex-wrap gap-2">
+        <input name="q" defaultValue={q} placeholder="Cari judul, pengarang, ISBN…" className="input flex-1" />
+        <select name="stok" defaultValue={stok} className="input w-56">
+          <option value="">Semua buku</option>
+          <option value="ada">Tampil di katalog</option>
+          <option value="nol">Stok 0 (tersembunyi)</option>
+        </select>
         <button className="btn-garis">Cari</button>
       </form>
 
@@ -53,6 +61,9 @@ export default async function KelolaBuku(props: PageProps<"/admin/buku">) {
                 <td className="text-xs">
                   <span className="text-sukses">{b.tersedia} tersedia</span><br />
                   <span className="text-tinta-2">{b.dipinjam} dipinjam · {b.dipesan} disisihkan · {b.antrian} antre</span>
+                  {b.jumlah === 0 && b.dipinjam === 0 && (
+                    <><br /><span className="rounded bg-kertas-2 px-1.5 font-semibold text-tinta-2">Tersembunyi dari katalog</span></>
+                  )}
                 </td>
                 <td className="text-right whitespace-nowrap">
                   <div className="flex justify-end gap-2">

@@ -14,7 +14,7 @@ export default async function Dashboard(props: PageProps<"/admin">) {
   const hariIni = new Date().toISOString().slice(0, 10);
 
   const [buku, eksemplar, anggota, dipinjam, menunggu, siapData, telatData] = await Promise.all([
-    supabase.from("buku").select("id", { count: "exact", head: true }),
+    supabase.from("buku_status").select("id", { count: "exact", head: true }).or("jumlah.gt.0,dipinjam.gt.0"),
     supabase.from("buku").select("jumlah"),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "anggota"),
     supabase.from("peminjaman").select("id", { count: "exact", head: true }).eq("status", "dipinjam"),
@@ -22,12 +22,14 @@ export default async function Dashboard(props: PageProps<"/admin">) {
     supabase.from("antrian_detail").select("*").eq("status", "siap_diambil").order("batas_ambil"),
     supabase.from("peminjaman_detail").select("*").eq("status", "dipinjam").gt("hari_terlambat", 0).order("tgl_jatuh_tempo"),
   ]);
+  const { count: stokNol } = await supabase
+    .from("buku_status").select("id", { count: "exact", head: true }).eq("jumlah", 0).eq("dipinjam", 0);
   const siap = (siapData.data ?? []) as AntrianDetail[];
   const telat = (telatData.data ?? []) as PeminjamanDetail[];
   const totalEksemplar = (eksemplar.data ?? []).reduce((s: number, r: { jumlah: number }) => s + r.jumlah, 0);
 
   const stat = [
-    ["Judul buku", buku.count ?? 0, "/admin/buku"],
+    ["Judul di katalog", buku.count ?? 0, "/admin/buku?stok=ada"],
     ["Eksemplar", totalEksemplar, "/admin/buku"],
     ["Anggota", anggota.count ?? 0, "/admin/anggota"],
     ["Sedang dipinjam", dipinjam.count ?? 0, "/admin/sirkulasi"],
@@ -43,6 +45,13 @@ export default async function Dashboard(props: PageProps<"/admin">) {
         <Link href="/admin/sirkulasi" className="btn-utama">+ Catat Peminjaman</Link>
       </div>
       <Flash pesan={sp.pesan} error={sp.error} />
+
+      {(stokNol ?? 0) > 0 && (
+        <p className="rounded-lg border border-garis bg-kertas-2 px-4 py-2 text-sm text-tinta-2">
+          {stokNol} judul berstok 0 disembunyikan dari katalog.{" "}
+          <Link href="/admin/buku?stok=nol" className="font-semibold text-utama underline">Lihat & isi jumlah eksemplarnya</Link>
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {stat.map(([label, nilai, href]) => (

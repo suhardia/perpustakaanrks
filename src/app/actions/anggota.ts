@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { gagal, pathKembali, pesanError, sukses } from "@/lib/aksi";
 import { tanggal } from "@/lib/format";
 import { getProfil } from "@/lib/auth";
+import { hpValid, normalHp } from "@/lib/hp";
 
 /** Anggota mengajukan antrian peminjaman sebuah buku. */
 export async function ajukanAntrian(form: FormData) {
@@ -51,14 +52,17 @@ export async function ubahProfil(form: FormData) {
   const nama = String(form.get("nama") ?? "").trim();
   if (!nama) gagal("/akun", "Nama wajib diisi.");
 
+  const hpMasukan = String(form.get("no_hp") ?? "").trim();
+  if (!hpValid(hpMasukan)) gagal("/akun", "Nomor HP wajib diisi dengan nomor seluler yang valid, contoh 0812-3456-7890.");
+  const noHp = normalHp(hpMasukan)!;
+
   const supabase = await createClient();
+  const { data: dipakai } = await supabase.rpc("no_hp_terpakai", { p_no_hp: noHp, p_kecuali: profil.id });
+  if (dipakai) gagal("/akun", "Nomor HP ini sudah dipakai akun lain. Satu nomor HP hanya untuk satu akun.");
+
   const { error } = await supabase
     .from("profiles")
-    .update({
-      nama,
-      no_hp: String(form.get("no_hp") ?? "").trim() || null,
-      alamat: String(form.get("alamat") ?? "").trim() || null,
-    })
+    .update({ nama, no_hp: noHp, alamat: String(form.get("alamat") ?? "").trim() || null })
     .eq("id", profil.id);
   if (error) gagal("/akun", pesanError(error));
 

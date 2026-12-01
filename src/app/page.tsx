@@ -7,7 +7,7 @@ import QuoteAcak from "@/components/QuoteAcak";
 import { createClient } from "@/lib/supabase/server";
 import { getPengaturan, getProfil } from "@/lib/auth";
 import { getStatusSaya } from "@/lib/data";
-import { bersihkanCari } from "@/lib/format";
+import { bersihkanCari, seedAcak } from "@/lib/format";
 import { supabaseSiap } from "@/lib/supabase/env";
 import type { BukuStatus, Kategori } from "@/lib/types";
 
@@ -19,6 +19,10 @@ export default async function Beranda(props: PageProps<"/">) {
   const kategoriId = Number(sp.kategori) || null;
   const status = sp.status === "tersedia" || sp.status === "dipinjam" ? sp.status : "";
   const halaman = Math.max(Number(sp.hal) || 1, 1);
+  const urut = sp.urut === "judul" || sp.urut === "terbaru" ? sp.urut : "acak";
+  // Seed acak disimpan di URL: urutan tetap saat pindah halaman, berubah saat kunjungan baru / "Acak ulang"
+  const seedBaru = seedAcak;
+  const seed = typeof sp.acak === "string" && /^[a-z0-9]{1,12}$/.test(sp.acak) ? sp.acak : seedBaru();
 
   const [profil, pengaturan] = await Promise.all([getProfil(), getPengaturan()]);
 
@@ -29,21 +33,23 @@ export default async function Beranda(props: PageProps<"/">) {
 
   if (supabaseSiap) {
     const supabase = await createClient();
-    let query = supabase.from("buku_status").select("*", { count: "exact" });
-    const kata = bersihkanCari(q);
-    if (kata) query = query.or(`judul.ilike.%${kata}%,pengarang.ilike.%${kata}%,isbn.ilike.%${kata}%`);
-    if (kategoriId) query = query.eq("kategori_id", kategoriId);
-    if (status === "tersedia") query = query.gt("tersedia", 0);
-    if (status === "dipinjam") query = query.eq("tersedia", 0).gt("jumlah", 0);
-
-    const dari = (halaman - 1) * PER_HALAMAN;
+    // Fungsi katalog(): buku dengan jumlah eksemplar 0 tidak ditampilkan, kecuali sedang dipinjam
     const [hasil, kat] = await Promise.all([
-      query.order("judul").range(dari, dari + PER_HALAMAN - 1),
+      supabase.rpc("katalog", {
+        p_cari: bersihkanCari(q) || null,
+        p_kategori: kategoriId,
+        p_status: status || null,
+        p_urut: urut,
+        p_seed: seed,
+        p_offset: (halaman - 1) * PER_HALAMAN,
+        p_limit: PER_HALAMAN,
+      }),
       supabase.from("kategori").select("id, nama").order("nama"),
     ]);
     if (hasil.error) errorMuat = hasil.error.message;
-    buku = (hasil.data ?? []) as BukuStatus[];
-    total = hasil.count ?? 0;
+    const isi = (hasil.data ?? { total: 0, data: [] }) as { total: number; data: BukuStatus[] };
+    buku = isi.data ?? [];
+    total = Number(isi.total ?? 0);
     kategori = (kat.data ?? []) as Kategori[];
   }
 
@@ -55,6 +61,8 @@ export default async function Beranda(props: PageProps<"/">) {
   if (q) params.set("q", q);
   if (kategoriId) params.set("kategori", String(kategoriId));
   if (status) params.set("status", status);
+  if (urut !== "acak") params.set("urut", urut);
+  else params.set("acak", seed);
   const urlDengan = (ubah: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(ubah)) {
@@ -89,6 +97,11 @@ export default async function Beranda(props: PageProps<"/">) {
               <option value="">Semua status</option>
               <option value="tersedia">Tersedia</option>
               <option value="dipinjam">Sedang dipinjam</option>
+            </select>
+            <select name="urut" defaultValue={urut} className="input sm:w-36" aria-label="Urutan">
+              <option value="acak">Acak</option>
+              <option value="judul">Judul A–Z</option>
+              <option value="terbaru">Terbaru</option>
             </select>
             <button className="btn-utama py-2.5">Cari</button>
           </form>
@@ -129,9 +142,14 @@ export default async function Beranda(props: PageProps<"/">) {
           </div>
         )}
 
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="text-xl font-semibold">{q ? `Hasil pencarian “${q}”` : "Semua Koleksi"}</h2>
-          <span className="text-sm text-tinta-2">{total} judul</span>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xl font-semibold">{q ? `Hasil pencarian “${q}”` : "Jelajahi Koleksi"}</h2>
+          <div className="flex items-center gap-3 text-sm text-tinta-2">
+            <span>{total} judul</span>
+            {urut === "acak" && (
+              <Link href={urlDengan({ acak: seedBaru(), hal: null })} className="btn-garis btn-kecil">↻ Acak ulang</Link>
+            )}
+          </div>
         </div>
 
         {buku.length === 0 ? (

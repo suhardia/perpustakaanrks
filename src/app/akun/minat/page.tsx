@@ -19,6 +19,7 @@ export default async function HalamanMinat(props: PageProps<"/akun/minat">) {
     supabase
       .from("buku_status")
       .select("id, judul, pengarang, cover_url, kategori_id, kategori_nama")
+      .or("jumlah.gt.0,dipinjam.gt.0")
       .order("judul")
       .limit(2000),
     supabase.from("minat_kategori").select("kategori_id").eq("anggota_id", profil.id),

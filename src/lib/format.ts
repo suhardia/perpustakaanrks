@@ -31,3 +31,10 @@ export function rupiah(n: number): string {
 export function bersihkanCari(q: string): string {
   return q.replace(/[%_,()\\]/g, " ").trim();
 }
+
+/** Seed acak pendek untuk urutan katalog (disimpan di URL agar halaman berikutnya konsisten) */
+export function seedAcak(): string {
+  const b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => (x % 36).toString(36)).join("") + Date.now().toString(36).slice(-2);
+}

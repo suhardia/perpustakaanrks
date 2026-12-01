@@ -1,7 +1,8 @@
 import Link from "next/link";
 import Flash from "@/components/Flash";
 import Tombol from "@/components/Tombol";
-import { aturUsername, ubahRole } from "@/app/actions/admin";
+import { aturUsername, kirimTautanPassword, ubahRole } from "@/app/actions/admin";
+import { tampilHp } from "@/lib/hp";
 import { createClient } from "@/lib/supabase/server";
 import { wajibAdmin } from "@/lib/auth";
 import { bersihkanCari, tanggal } from "@/lib/format";
@@ -28,13 +29,16 @@ export default async function AnggotaPage(props: PageProps<"/admin/anggota">) {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h1 className="text-2xl font-semibold">Anggota &amp; Pengguna</h1>
         <p className="text-sm text-tinta-2">
           Anggota mendaftar sendiri melalui halaman <strong>Daftar Anggota</strong>. Di sini Anda bisa melihat riwayat dan
           menjadikan seseorang pustakawan. Pustakawan masuk dengan <strong>nama pengguna + password</strong>; atur nama
           penggunanya di kolom “Nama pengguna”.
         </p>
+        </div>
+        <Link href="/admin/anggota/baru" className="btn-utama">+ Daftarkan Akun</Link>
       </div>
       <Flash pesan={sp.pesan} error={sp.error} />
 
@@ -53,7 +57,7 @@ export default async function AnggotaPage(props: PageProps<"/admin/anggota">) {
                 <td>
                   <Link href={`/admin/anggota/${p.id}`} className="font-semibold hover:text-utama">{p.nama}</Link>
                 </td>
-                <td className="text-xs">{p.email}<br /><span className="text-tinta-2">{p.no_hp ?? ""}</span></td>
+                <td className="text-xs">{p.email}<br /><span className="text-tinta-2">{p.no_hp ? tampilHp(p.no_hp) : ""}</span></td>
                 <td>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.role === "admin" ? "bg-utama-muda text-utama" : "bg-kertas-2 text-tinta-2"}`}>
                     {p.role === "admin" ? "Pustakawan" : "Anggota"}
@@ -81,6 +85,13 @@ export default async function AnggotaPage(props: PageProps<"/admin/anggota">) {
                 <td>{jumlahAktif.get(p.id) ?? 0}</td>
                 <td className="text-xs text-tinta-2">{tanggal(p.created_at)}</td>
                 <td className="text-right">
+                  <div className="flex justify-end gap-2">
+                  <form action={kirimTautanPassword}>
+                    <input type="hidden" name="user_id" value={p.id} />
+                    <Tombol className="btn-garis btn-kecil" konfirmasi={`Kirim email berisi tautan untuk membuat password baru ke ${p.email}?`}>
+                      Kirim tautan password
+                    </Tombol>
+                  </form>
                   {p.id !== saya.id && (
                     <form action={ubahRole}>
                       <input type="hidden" name="user_id" value={p.id} />
@@ -97,6 +108,7 @@ export default async function AnggotaPage(props: PageProps<"/admin/anggota">) {
                       </Tombol>
                     </form>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}

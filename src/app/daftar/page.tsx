@@ -25,8 +25,9 @@ export default async function HalamanDaftar(props: PageProps<"/daftar">) {
             <input id="email" name="email" type="email" required className="input" autoComplete="email" />
           </div>
           <div>
-            <label className="label" htmlFor="no_hp">No. HP / WhatsApp <span className="font-normal">(opsional)</span></label>
-            <input id="no_hp" name="no_hp" type="tel" className="input" autoComplete="tel" />
+            <label className="label" htmlFor="no_hp">No. HP / WhatsApp</label>
+            <input id="no_hp" name="no_hp" type="tel" required className="input" autoComplete="tel" placeholder="0812-3456-7890" />
+            <p className="mt-1 text-xs text-tinta-2">Satu email dan satu nomor HP hanya untuk satu akun.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

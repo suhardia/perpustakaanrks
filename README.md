@@ -58,6 +58,8 @@ GitHub ── push ──► Vercel otomatis build & deploy ulang
 |---|---|
 | `supabase/schema.sql` | Seluruh skema database: tabel, view, fungsi, RLS, dan bucket storage |
 | `supabase/seed.sql` | Contoh kategori & 8 buku |
+| `supabase/migrasi-04-akun-katalog.sql` | 1 HP per akun, katalog acak, stok 0 disembunyikan (untuk database lama) |
+| `supabase/templat-email.md` | Templat email Indonesia: konfirmasi daftar, undangan, lupa password |
 | `supabase/migrasi-03-rekomendasi.sql` | Tabel minat baca & fungsi rekomendasi (untuk database lama) |
 | `supabase/migrasi-02-impor-buku.sql` | Kolom tambahan untuk fitur Impor Katalog (untuk database lama) |
 | `src/lib/goodreads.ts` | Pembaca file ekspor Goodreads & validasi ISBN |
@@ -86,7 +88,9 @@ GitHub ── push ──► Vercel otomatis build & deploy ulang
    - Untuk tahap uji coba, Anda boleh mematikan **Confirm email** supaya anggota bisa langsung masuk setelah daftar.
    - Untuk produksi, biarkan menyala (anggota harus mengklik tautan konfirmasi di email).
 
-> Jangan pernah memasukkan **service_role / secret key** ke aplikasi ini. Kunci itu tidak diperlukan.
+> **Secret key** (atau *service_role*) hanya boleh diisi sebagai `SUPABASE_SECRET_KEY` (tanpa awalan
+> `NEXT_PUBLIC_`). Kunci ini hanya dibaca di server, dipakai untuk fitur pustakawan mendaftarkan akun baru. Jangan
+> pernah membagikannya atau menaruhnya di kode.
 
 ## Langkah 2: Jalankan di komputer (opsional, untuk uji)
 
@@ -118,6 +122,7 @@ Buka http://localhost:3000.
 3. Buka **Environment Variables** dan tambahkan:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (atau `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+   - `SUPABASE_SECRET_KEY` (opsional, untuk fitur "Daftarkan Akun" oleh pustakawan)
 4. Klik **Deploy**. Setelah selesai, Anda mendapat alamat seperti `https://perpustakaan-web.vercel.app`.
 5. Kembali ke Supabase → **Authentication → URL Configuration**:
    - **Site URL**: `https://perpustakaan-web.vercel.app`
@@ -179,6 +184,52 @@ Katalog** juga hanya menyimpan link cover (dari Open Library).
 
 Cover lama yang pernah di-upload ke Supabase Storage tetap tampil. Untuk mengosongkan Storage, ganti cover buku
 tersebut dengan link Google Drive, lalu hapus file di Supabase → **Storage → cover**.
+
+## Email & akun: lupa password, data login via email, 1 email & 1 HP per akun
+
+**Fitur:**
+- **Lupa password** (`/lupa-password`): anggota mengisi email, pustakawan boleh mengisi nama pengguna. Tautan dikirim
+  ke email, lalu pemilik akun membuat password baru di `/atur-password`.
+- **Data login via email:**
+  - Anggota yang **mendaftar sendiri** menerima email selamat datang berisi email login, No. HP, dan tombol aktivasi.
+  - Pustakawan bisa **mendaftarkan anggota atau pustakawan baru** (Panel Pustakawan → Anggota → *Daftarkan Akun*).
+    Pemilik akun menerima email berisi email login, nama pengguna (pustakawan), dan tombol **Buat Password**.
+  - Di daftar Anggota ada tombol **Kirim tautan password** untuk anggota yang lupa atau undangannya kedaluwarsa.
+  - **Password tidak pernah dikirim lewat email.** Supabase hanya menyimpan password dalam bentuk acak (hash), dan
+    mengirim password lewat email berisiko disalahgunakan. Pemilik akun selalu membuat password sendiri.
+- **1 email & 1 nomor HP untuk 1 akun:** nomor HP wajib diisi dan disimpan dalam format baku `62…`, sehingga
+  `0812…`, `+62 812…`, dan `812…` dianggap sama. Nomor atau email yang sudah dipakai akun lain ditolak.
+
+**Wajib diatur agar email benar-benar terkirim:**
+
+1. **Custom SMTP.** Tanpa SMTP sendiri, Supabase hanya mengirim email ke anggota tim proyek Supabase dengan kuota
+   sangat kecil, jadi email ke anggota TBM tidak akan sampai.
+   Buka **Supabase → Authentication → Emails → SMTP Settings**, aktifkan **Custom SMTP**, lalu isi dari penyedia email:
+   - **Gmail** (paling mudah untuk mulai): host `smtp.gmail.com`, port `465`, username alamat Gmail, password berupa
+     *App Password* (Akun Google → Keamanan → Verifikasi 2 Langkah → Sandi aplikasi). Kuota harian terbatas.
+   - **Brevo / Resend / Mailjet** (paket gratis, lebih cocok untuk produksi): ikuti petunjuk SMTP penyedia.
+2. **Batas kirim.** Di **Authentication → Rate Limits**, naikkan *emails per hour* sesuai kebutuhan.
+3. **Templat email berbahasa Indonesia.** Salin dari `supabase/templat-email.md` ke **Authentication → Emails**
+   (Confirm signup, Invite user, Reset password).
+4. **URL.** Di **Authentication → URL Configuration**:
+   - **Site URL:** alamat website, misalnya `https://pinjambuku-di-tbm-rks.vercel.app`.
+   - **Redirect URLs:** tambahkan `https://pinjambuku-di-tbm-rks.vercel.app/**`.
+5. **Kunci rahasia** (untuk *Daftarkan Akun*): isi `SUPABASE_SECRET_KEY` di Vercel, lalu Redeploy.
+
+## Katalog acak & buku stok 0
+
+- Halaman depan menampilkan koleksi dalam **urutan acak** setiap kali dibuka. Urutannya tetap saat berpindah halaman
+  sehingga tidak ada buku yang berulang. Ada tombol **Acak ulang** dan pilihan urutan **Judul A–Z** atau **Terbaru**.
+- Buku dengan **jumlah eksemplar 0 tidak tampil** di katalog, pencarian, halaman detail, pilihan minat baca, dan
+  rekomendasi. Pengecualiannya buku yang **masih dipinjam**, misalnya bila jumlahnya dikurangi saat bukunya belum
+  kembali.
+- Pustakawan tetap melihat semua buku: Dashboard menampilkan jumlah judul tersembunyi, dan menu Buku punya saringan
+  **Stok 0 (tersembunyi)** untuk mengisi jumlah eksemplarnya.
+
+Jika database dibuat sebelum fitur ini, jalankan sekali `supabase/migrasi-04-akun-katalog.sql`. Migrasi ini juga
+merapikan nomor HP lama. Bila ada nomor yang dipakai lebih dari satu akun, nomor tersebut dipertahankan pada akun
+paling lama dan dikosongkan pada akun lainnya, dengan pemberitahuan di hasil SQL. Akun yang nomornya kosong akan
+diminta melengkapinya di halaman Akun Saya.
 
 ## Rekomendasi buku untuk anggota
 

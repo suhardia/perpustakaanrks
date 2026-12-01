@@ -19,6 +19,8 @@ export default async function DetailBuku(props: PageProps<"/buku/[id]">) {
   const buku = data as BukuStatus;
 
   const [profil, pengaturan] = await Promise.all([getProfil(), getPengaturan()]);
+  // Buku tanpa eksemplar (dan tidak sedang dipinjam) tidak ditampilkan di katalog publik
+  if (buku.jumlah === 0 && buku.dipinjam === 0 && profil?.role !== "admin") notFound();
   const saya = await getStatusSaya(profil);
   const kembali = `/buku/${buku.id}`;
 

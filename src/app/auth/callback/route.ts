@@ -22,10 +22,17 @@ export async function GET(request: NextRequest) {
     ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
 
-  const tujuan = new URL(ok ? lanjut : "/masuk", url.origin);
+  const aturPassword = type === "recovery" || type === "invite" || lanjut.startsWith("/atur-password");
+  const tujuan = new URL(ok ? lanjut : aturPassword ? "/lupa-password" : "/masuk", url.origin);
   tujuan.searchParams.set(
     ok ? "pesan" : "error",
-    ok ? "Email terkonfirmasi. Selamat datang!" : "Tautan konfirmasi tidak valid atau kedaluwarsa. Silakan masuk atau daftar ulang.",
+    ok
+      ? aturPassword
+        ? "Tautan valid. Silakan buat password Anda."
+        : "Email terkonfirmasi. Selamat datang!"
+      : aturPassword
+        ? "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru di bawah ini."
+        : "Tautan konfirmasi tidak valid atau kedaluwarsa. Silakan masuk atau daftar ulang.",
   );
   return NextResponse.redirect(tujuan);
 }

@@ -30,7 +30,12 @@ export function gagal(path: string, pesan: string): never {
 export function pesanError(e: { message?: string; code?: string } | null | undefined): string {
   if (!e) return "Terjadi kesalahan.";
   if (e.code === "23503") return "Data ini masih dipakai oleh data lain (mis. riwayat peminjaman), sehingga tidak bisa dihapus.";
-  if (e.code === "23505") return "Data yang sama sudah ada (mis. ISBN atau nama kategori kembar).";
+  if (e.code === "23505") {
+    const m = e.message ?? "";
+    if (m.includes("no_hp")) return "Nomor HP ini sudah dipakai akun lain. Satu nomor HP hanya untuk satu akun.";
+    if (m.includes("email")) return "Email ini sudah dipakai akun lain. Satu email hanya untuk satu akun.";
+    return "Data yang sama sudah ada (mis. ISBN atau nama kategori kembar).";
+  }
   if (e.code === "42501") return "Anda tidak memiliki izin untuk melakukan aksi ini.";
   return e.message ?? "Terjadi kesalahan.";
 }
