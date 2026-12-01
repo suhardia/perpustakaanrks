@@ -123,7 +123,7 @@ Buka http://localhost:3000.
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (atau `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
    - `SUPABASE_SECRET_KEY` (opsional, untuk fitur "Daftarkan Akun" oleh pustakawan)
-   - `NEXT_PUBLIC_SITE_URL` = domain produksi, mis. `https://pinjambuku-di-tbm-rks.vercel.app` (untuk tautan di email)
+   - `SITE_URL` = domain produksi (tanpa awalan `NEXT_PUBLIC_`), mis. `https://pinjambuku-di-tbm-rks.vercel.app` (untuk tautan di email)
 4. Klik **Deploy**. Setelah selesai, Anda mendapat alamat seperti `https://perpustakaan-web.vercel.app`.
 5. Kembali ke Supabase → **Authentication → URL Configuration**:
    - **Site URL**: `https://perpustakaan-web.vercel.app`
@@ -325,7 +325,7 @@ select cron.schedule('antrian-kedaluwarsa', '0 * * * *', $$select public.proses_
 | Tautan konfirmasi email membuka `localhost` | Atur **Site URL** dan **Redirect URLs** di Supabase (Langkah 4.5). |
 | Cover Google Drive tidak tampil (yang muncul sampul berwarna) | File belum dibagikan “Siapa saja yang memiliki link”, atau link yang ditempel adalah link folder. Buka link itu di jendela *incognito*; jika diminta login, berarti belum dibagikan untuk umum. |
 | Tidak muncul menu Panel Pustakawan | Jalankan SQL di Langkah 5, lalu keluar dan masuk lagi. |
-| Tautan di email membuka halaman **login Vercel** | Tautan memakai alamat deployment yang dikunci Vercel (`…-projects.vercel.app`). Ubah **Site URL** Supabase ke domain produksi (`https://pinjambuku-di-tbm-rks.vercel.app`), isi `NEXT_PUBLIC_SITE_URL` di Vercel dengan alamat yang sama, Redeploy, lalu minta tautan baru. |
+| Tautan di email membuka halaman **login Vercel** | Tautan memakai alamat deployment yang dikunci Vercel (`…-projects.vercel.app`). Ubah **Site URL** Supabase ke domain produksi (`https://pinjambuku-di-tbm-rks.vercel.app`), isi `SITE_URL` di Vercel dengan alamat yang sama, Redeploy, lalu minta tautan baru. |
 | “API Supabase belum mengenali fungsi email_untuk_login” | Jalankan `supabase/perbaiki-fungsi-login.sql`. Pastikan juga `NEXT_PUBLIC_SUPABASE_URL` di Vercel sama dengan Project URL proyek Supabase tempat SQL dijalankan. |
 | Gagal masuk dengan nama pengguna | Jalankan `supabase/perbaiki-akun-admin.sql` (Langkah 1 untuk diagnosis, Langkah 2 untuk perbaikan). Pesan error di halaman Masuk menunjukkan penyebabnya. |
 | “Nama pengguna atau password salah” padahal benar | Pastikan akun berperan `admin` dan kolom `username` terisi (cek di Table Editor → profiles). Jika database dibuat sebelum fitur ini, jalankan `migrasi-01-username-admin.sql`. |
